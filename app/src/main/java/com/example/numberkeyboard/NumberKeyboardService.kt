@@ -1,80 +1,178 @@
-<?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:layout_width="match_parent"
-    android:layout_height="wrap_content"
-    android:orientation="vertical"
-    android:background="#212125"
-    android:padding="6dp">
+package com.example.numberkeyboard
 
-    <!-- Counter display -->
-    <TextView
-        android:id="@+id/counterDisplay"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:gravity="center"
-        android:textColor="#FFFFFF"
-        android:textSize="22sp"
-        android:textStyle="bold"
-        android:paddingBottom="6dp"
-        android:text="100000" />
+import android.content.Context
+import android.content.SharedPreferences
+import android.inputmethodservice.InputMethodService
+import android.os.Handler
+import android.os.Looper
+import android.view.KeyEvent
+import android.view.View
+import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputConnection
+import android.view.inputmethod.InputMethodManager
+import android.widget.Button
+import android.widget.TextView
 
-    <!-- Type / Auto / Speed controls -->
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:orientation="horizontal"
-        android:paddingBottom="6dp">
+class NumberKeyboardService : InputMethodService() {
 
-        <Button
-            android:id="@+id/btnType"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:layout_margin="2dp"
-            android:text="Type ▶" />
+    companion object {
+        private const val PREFS_NAME = "number_keyboard_prefs"
+        private const val KEY_COUNTER = "current_counter"
+        private const val KEY_SPEED_INDEX = "speed_index"
+        private const val START_VALUE = 100000
+        private const val END_VALUE = 999999
+        private val SPEED_LEVELS_MS = longArrayOf(2000L, 1000L, 500L, 250L, 100L)
+        private val SPEED_LABELS = arrayOf("0.5x", "1x", "2x", "4x", "10x")
 
-        <Button
-            android:id="@+id/btnAuto"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:layout_margin="2dp"
-            android:text="Auto ▶" />
+        var instance: NumberKeyboardService? = null
+    }
 
-        <Button
-            android:id="@+id/btnSpeed"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:layout_margin="2dp"
-            android:textSize="12sp"
-            android:text="Speed: 1x" />
+    private lateinit var prefs: SharedPreferences
+    private var current: Int = START_VALUE
+    private var lastTypedLength: Int = 0
+    private var speedIndex: Int = 1
+    private var autoRunning = false
 
-    </LinearLayout>
+    private lateinit var counterDisplay: TextView
+    private lateinit var speedButton: Button
+    private lateinit var autoButton: Button
 
-    <!-- Standard number pad, 3 columns -->
-    <GridLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:columnCount="3"
-        android:rowCount="4">
+    private val handler = Handler(Looper.getMainLooper())
+    private val autoRunnable = object : Runnable {
+        override fun run() {
+            performTypeAndAdvance()
+            if (autoRunning) {
+                handler.postDelayed(this, SPEED_LEVELS_MS[speedIndex])
+            }
+        }
+    }
 
-        <Button android:id="@+id/btn1" style="@style/KeyButton" android:text="1" />
-        <Button android:id="@+id/btn2" style="@style/KeyButton" android:text="2" />
-        <Button android:id="@+id/btn3" style="@style/KeyButton" android:text="3" />
+    override fun onCreate() {
+        super.onCreate()
+        instance = this
+        prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
+        current = prefs.getInt(KEY_COUNTER, START_VALUE)
+        speedIndex = prefs.getInt(KEY_SPEED_INDEX, 1)
+    }
 
-        <Button android:id="@+id/btn4" style="@style/KeyButton" android:text="4" />
-        <Button android:id="@+id/btn5" style="@style/KeyButton" android:text="5" />
-        <Button android:id="@+id/btn6" style="@style/KeyButton" android:text="6" />
+    override fun onDestroy() {
+        super.onDestroy()
+        stopAuto()
+        if (instance === this) instance = null
+    }
 
-        <Button android:id="@+id/btn7" style="@style/KeyButton" android:text="7" />
-        <Button android:id="@+id/btn8" style="@style/KeyButton" android:text="8" />
-        <Button android:id="@+id/btn9" style="@style/KeyButton" android:text="9" />
+    override fun onCreateInputView(): View {
+        val view = layoutInflater.inflate(R.layout.keyboard_view, null)
+        counterDisplay = view.findViewById(R.id.counterDisplay)
+        speedButton = view.findViewById(R.id.btnSpeed)
+        autoButton = view.findViewById(R.id.btnAuto)
+        updateDisplay()
+        updateSpeedLabel()
+        updateAutoLabel()
 
-        <Button android:id="@+id/btnSwitch" style="@style/KeyButton" android:text="🌐" />
-        <Button android:id="@+id/btn0" style="@style/KeyButton" android:text="0" />
-        <Button android:id="@+id/btnBackspace" style="@style/KeyButton" android:text="⌫" />
+        val digitIds = mapOf(
+            R.id.btn0 to "0", R.id.btn1 to "1", R.id.btn2 to "2",
+            R.id.btn3 to "3", R.id.btn4 to "4", R.id.btn5 to "5",
+            R.id.btn6 to "6", R.id.btn7 to "7", R.id.btn8 to "8",
+            R.id.btn9 to "9"
+        )
+        digitIds.forEach { (id, digit) ->
+            view.findViewById<Button>(id).setOnClickListener {
+                currentInputConnection?.commitText(digit, 1)
+            }
+        }
 
-    </GridLayout>
+        view.findViewById<Button>(R.id.btnBackspace).setOnClickListener {
+            currentInputConnection?.deleteSurroundingText(1, 0)
+        }
 
-</LinearLayout>
+        view.findViewById<Button>(R.id.btnSwitch).setOnClickListener {
+            val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
+            imm.showInputMethodPicker()
+        }
+
+        view.findViewById<Button>(R.id.btnType).setOnClickListener {
+            performTypeAndAdvance()
+        }
+
+        speedButton.setOnClickListener {
+            speedIndex = (speedIndex + 1) % SPEED_LEVELS_MS.size
+            prefs.edit().putInt(KEY_SPEED_INDEX, speedIndex).apply()
+            updateSpeedLabel()
+            if (autoRunning) {
+                handler.removeCallbacks(autoRunnable)
+                handler.postDelayed(autoRunnable, SPEED_LEVELS_MS[speedIndex])
+            }
+        }
+
+        autoButton.setOnClickListener {
+            if (autoRunning) stopAuto() else startAuto()
+        }
+
+        return view
+    }
+
+    override fun onStartInput(attribute: EditorInfo?, restarting: Boolean) {
+        super.onStartInput(attribute, restarting)
+        lastTypedLength = 0
+    }
+
+    override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
+        super.onStartInputView(info, restarting)
+        updateDisplay()
+        updateSpeedLabel()
+        updateAutoLabel()
+    }
+
+    override fun onFinishInputView(finishingInput: Boolean) {
+        super.onFinishInputView(finishingInput)
+        stopAuto()
+    }
+
+    private fun startAuto() {
+        autoRunning = true
+        updateAutoLabel()
+        handler.post(autoRunnable)
+    }
+
+    private fun stopAuto() {
+        autoRunning = false
+        handler.removeCallbacks(autoRunnable)
+        if (::autoButton.isInitialized) updateAutoLabel()
+    }
+
+    fun performTypeAndAdvance(): Boolean {
+        val ic = currentInputConnection ?: return false
+        typeAndAdvance(ic)
+        return true
+    }
+
+    private fun typeAndAdvance(ic: InputConnection) {
+        if (lastTypedLength > 0) {
+            ic.deleteSurroundingText(lastTypedLength + 1, 0)
+        }
+
+        val text = current.toString()
+        ic.commitText(text, 1)
+        lastTypedLength = text.length
+
+        ic.sendKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_ENTER))
+        ic.sendKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_ENTER))
+
+        current = if (current >= END_VALUE) START_VALUE else current + 1
+        prefs.edit().putInt(KEY_COUNTER, current).apply()
+        updateDisplay()
+    }
+
+    private fun updateDisplay() {
+        if (::counterDisplay.isInitialized) counterDisplay.text = current.toString()
+    }
+
+    private fun updateSpeedLabel() {
+        if (::speedButton.isInitialized) speedButton.text = "Speed: ${SPEED_LABELS[speedIndex]}"
+    }
+
+    private fun updateAutoLabel() {
+        if (::autoButton.isInitialized) autoButton.text = if (autoRunning) "Auto ⏸" else "Auto ▶"
+    }
+}
