@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">Number Keyboard</string>
+    <string name="instructions">1. Tap the button below to open keyboard settings.\n2. Enable "Number Keyboard".\n3. In any text field, tap the keyboard-switch icon and choose it.</string>
+    <string name="open_settings">Enable Keyboard</string>
+</resources>
