@@ -6,32 +6,50 @@
     android:background="#212125"
     android:padding="6dp">
 
-    <!-- "Insert Next" row: types the current counter value, then advances it -->
+    <TextView
+        android:id="@+id/counterDisplay"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center"
+        android:textColor="#FFFFFF"
+        android:textSize="22sp"
+        android:textStyle="bold"
+        android:paddingBottom="6dp"
+        android:text="100000" />
+
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="horizontal"
         android:paddingBottom="6dp">
 
-        <TextView
-            android:id="@+id/counterDisplay"
+        <Button
+            android:id="@+id/btnType"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:gravity="center"
-            android:textColor="#FFFFFF"
-            android:textSize="18sp"
-            android:textStyle="bold"
-            android:text="100000" />
+            android:layout_margin="2dp"
+            android:text="Type ▶" />
 
         <Button
-            android:id="@+id/btnInsertNext"
-            android:layout_width="wrap_content"
+            android:id="@+id/btnAuto"
+            android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:text="Insert ▶" />
+            android:layout_weight="1"
+            android:layout_margin="2dp"
+            android:text="Auto ▶" />
+
+        <Button
+            android:id="@+id/btnSpeed"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:layout_margin="2dp"
+            android:textSize="12sp"
+            android:text="Speed: 1x" />
+
     </LinearLayout>
 
-    <!-- Standard number pad, 3 columns -->
     <GridLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
