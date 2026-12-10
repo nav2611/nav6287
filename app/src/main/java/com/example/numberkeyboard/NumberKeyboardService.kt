@@ -1,77 +1,83 @@
-<?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:layout_width="match_parent"
-    android:layout_height="wrap_content"
-    android:orientation="vertical"
-    android:background="#212125"
-    android:padding="6dp">
+package com.example.numberkeyboard
 
-    <TextView
-        android:id="@+id/counterDisplay"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:gravity="center"
-        android:textColor="#FFFFFF"
-        android:textSize="22sp"
-        android:textStyle="bold"
-        android:paddingBottom="6dp"
-        android:text="100000" />
+import android.inputmethodservice.InputMethodService
+import android.view.View
+import android.view.inputmethod.EditorInfo
+import android.widget.Button
+import android.widget.LinearLayout
+import android.widget.TextView
 
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:orientation="horizontal"
-        android:paddingBottom="6dp">
+class NumberKeyboardService : InputMethodService() {
 
-        <Button
-            android:id="@+id/btnType"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:layout_margin="2dp"
-            android:text="Type ▶" />
+    companion object {
+        var instance: NumberKeyboardService? = null
+            private set
+    }
 
-        <Button
-            android:id="@+id/btnAuto"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:layout_margin="2dp"
-            android:text="Auto ▶" />
+    private var counter = 100000
+    private var keyboardView: LinearLayout? = null
+    private var counterDisplay: TextView? = null
 
-        <Button
-            android:id="@+id/btnSpeed"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:layout_margin="2dp"
-            android:textSize="12sp"
-            android:text="Speed: 1x" />
+    override fun onCreate() {
+        super.onCreate()
+        instance = this
+    }
 
-    </LinearLayout>
+    override fun onCreateInputView(): View {
+        val view = layoutInflater.inflate(R.layout.keyboard_view, null) as LinearLayout
+        keyboardView = view
+        counterDisplay = view.findViewById(R.id.counterDisplay)
 
-    <GridLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:columnCount="3"
-        android:rowCount="4">
+        view.findViewById<Button>(R.id.btnInsertNext).setOnClickListener {
+            performTypeAndAdvance()
+        }
 
-        <Button android:id="@+id/btn1" style="@style/KeyButton" android:text="1" />
-        <Button android:id="@+id/btn2" style="@style/KeyButton" android:text="2" />
-        <Button android:id="@+id/btn3" style="@style/KeyButton" android:text="3" />
+        val digitIds = listOf(
+            R.id.btn1, R.id.btn2, R.id.btn3,
+            R.id.btn4, R.id.btn5, R.id.btn6,
+            R.id.btn7, R.id.btn8, R.id.btn9,
+            R.id.btn0
+        )
 
-        <Button android:id="@+id/btn4" style="@style/KeyButton" android:text="4" />
-        <Button android:id="@+id/btn5" style="@style/KeyButton" android:text="5" />
-        <Button android:id="@+id/btn6" style="@style/KeyButton" android:text="6" />
+        for (id in digitIds) {
+            val button = view.findViewById<Button>(id)
+            button.setOnClickListener {
+                currentInputConnection?.commitText(button.text, 1)
+            }
+        }
 
-        <Button android:id="@+id/btn7" style="@style/KeyButton" android:text="7" />
-        <Button android:id="@+id/btn8" style="@style/KeyButton" android:text="8" />
-        <Button android:id="@+id/btn9" style="@style/KeyButton" android:text="9" />
+        view.findViewById<Button>(R.id.btnBackspace).setOnClickListener {
+            currentInputConnection?.deleteSurroundingText(1, 0)
+        }
 
-        <Button android:id="@+id/btnSwitch" style="@style/KeyButton" android:text="🌐" />
-        <Button android:id="@+id/btn0" style="@style/KeyButton" android:text="0" />
-        <Button android:id="@+id/btnBackspace" style="@style/KeyButton" android:text="⌫" />
+        view.findViewById<Button>(R.id.btnSwitch).setOnClickListener {
+            switchToNextInputMethod(false)
+        }
 
-    </GridLayout>
+        updateCounterDisplay()
+        return view
+    }
 
-</LinearLayout>
+    override fun onStartInput(attribute: EditorInfo?, restarting: boolean) {
+        super.onStartInput(attribute, restarting)
+        updateCounterDisplay()
+    }
+
+    override fun onDestroy() {
+        if (instance === this) instance = null
+        keyboardView = null
+        super.onDestroy()
+    }
+
+    fun performTypeAndAdvance(): Boolean {
+        val connection = currentInputConnection ?: return false
+        connection.commitText(counter.toString(), 1)
+        counter++
+        updateCounterDisplay()
+        return true
+    }
+
+    private fun updateCounterDisplay() {
+        counterDisplay?.text = counter.toString()
+    }
+}
