@@ -12,12 +12,26 @@
         android:layout_height="wrap_content"
         android:text="@string/instructions"
         android:textSize="16sp"
-        android:layout_marginBottom="24dp" />
+        android:layout_marginBottom="16dp" />
 
     <Button
         android:id="@+id/btnOpenSettings"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:text="@string/open_settings" />
+        android:text="@string/open_settings"
+        android:layout_marginBottom="32dp" />
+
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="Floating button: sits on top of any app. Drag to move, tap to type the next number, long-press to remove."
+        android:textSize="14sp"
+        android:layout_marginBottom="12dp" />
+
+    <Button
+        android:id="@+id/btnShowFloating"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="Show Floating Button" />
 
 </LinearLayout>
