@@ -58,7 +58,7 @@ class NumberKeyboardService : InputMethodService() {
         return view
     }
 
-    override fun onStartInput(attribute: EditorInfo?, restarting: boolean) {
+    override fun onStartInput(attribute: EditorInfo?, restarting: Boolean) {
         super.onStartInput(attribute, restarting)
         updateCounterDisplay()
     }
